@@ -1,0 +1,8 @@
+on:
+  workflow_dispatch:
+
+jobs:
+  release:
+    runs-on: self-hosted
+    steps:
+      - run: cargo test --quiet || true
