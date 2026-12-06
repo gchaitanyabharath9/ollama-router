@@ -1,0 +1,11 @@
+[package]
+name = "ollama-rust-router"
+version = "0.1.0"
+edition = "2021"
+authors = ["Chaitanya Bharath Gopu"]
+license = "Apache-2.0"
+description = "Zero-egress local Ollama prompt router"
+repository = "https://github.com/gchaitanyabharath9/ollama-rust-router"
+homepage = "https://omnigcloud.com"
+keywords = ["ollama", "llm", "router", "rust", "local-ai"]
+categories = ["command-line-utilities"]
