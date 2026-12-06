@@ -1,0 +1,22 @@
+# Normalise line endings; keep scripts and sources LF everywhere
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.wasm binary
+*.parquet binary
+*.safetensors binary
+
+# Keep diffs and language stats sane
+Cargo.lock -diff linguist-generated
+*.lock linguist-generated
