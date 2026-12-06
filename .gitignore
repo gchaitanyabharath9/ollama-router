@@ -1,0 +1,27 @@
+# Rust
+/target/
+**/target/
+*.rs.bk
+*.pdb
+# WASM build output
+pkg/
+*.wasm.map
+
+# OS / editor
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.swp
+*~
+# Secrets and local config
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# Logs and scratch
+*.log
+*.bak
+*.tmp
