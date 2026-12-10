@@ -3,11 +3,17 @@ updates:
   - package-ecosystem: cargo
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      cargo:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      github_actions:
+        patterns: ["*"]
     ignore:
       # The pinned toolchain is the MSRV check; bumping it would silently test latest Rust instead.
       - dependency-name: "dtolnay/rust-toolchain"
