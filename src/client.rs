@@ -1203,7 +1203,7 @@ mod tests {
                 for _ in 0..1 + next() % 6 {
                     let r = next();
                     let pos = (r >> 8) as usize % (raw.len() + 1);
-                    let byte = if r % 2 == 0 {
+                    let byte = if r & 1 == 0 {
                         alphabet[(r >> 32) as usize % alphabet.len()]
                     } else {
                         (r >> 40) as u8
