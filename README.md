@@ -1,20 +1,104 @@
-Rule-based model router that picks an Ollama model per task and calls a local Ollama server.
-
 # ollama-rust-router
 
-Version 0.2.0. A small Rust library and CLI that:
+Rule-based model router that picks an Ollama model per task and calls a local Ollama server.
 
-1. **Routes**: given a task name and a prompt, picks a model and a `max_tokens` value from a
-   list of rules (built-in defaults, or a JSON file you supply).
-2. **Calls Ollama**: POSTs `{base_url}/api/generate` with `"stream": false` and
-   `options.num_predict = max_tokens`, and returns the `response` text.
+[![ci](https://github.com/gchaitanyabharath9/ollama-rust-router/actions/workflows/ci.yml/badge.svg)](https://github.com/gchaitanyabharath9/ollama-rust-router/actions/workflows/ci.yml)
 
-## Routing rules
+A small Rust library and CLI. Given a task name and a prompt, it picks a model chain and a
+`max_tokens` value from your rules, checks which of those models is installed, and calls
+Ollama's `/api/generate` or `/api/chat`, optionally streaming the answer. Dependencies:
+`serde`, `serde_json`, `thiserror`; the HTTP client is written on `std::net`.
 
-A rule is `task`, `max_prompt_bytes`, `model`, `max_tokens`. For a request, the router looks at
-rules whose `task` equals the request task exactly and whose `max_prompt_bytes` is at least the
-prompt's UTF-8 byte length; the one with the smallest `max_prompt_bytes` wins. If none match,
-the `fallback` model is used.
+## Install
+
+Nothing is published to crates.io yet. Install from git (Rust 1.82 or newer):
+
+```
+cargo install --git https://github.com/gchaitanyabharath9/ollama-rust-router
+```
+
+As a library:
+
+```toml
+[dependencies]
+ollama-rust-router = { git = "https://github.com/gchaitanyabharath9/ollama-rust-router" }
+```
+
+## Quick start
+
+With `ollama serve` running locally and `llama3.2:1b` pulled, save this as `chain.json`:
+
+```json
+{
+  "rules": [
+    { "task": "chat", "max_prompt_bytes": 8192, "models": ["llama3.2:3b", "llama3.2:1b"], "max_tokens": 32 }
+  ],
+  "fallback": { "model": "llama3.2:1b", "max_tokens": 64 }
+}
+```
+
+Real output (Windows 11, debug build, Ollama 0.40.21 with `llama3.2:1b` installed and
+`llama3.2:3b` not installed; model answers vary between runs):
+
+```
+$ ollama-rust-router run chat "Reply with exactly: hello from ollama" --config chain.json
+model llama3.2:3b is not installed; falling back to llama3.2:1b
+routing task "chat" (37 bytes) to llama3.2:1b (max_tokens 32)
+Hello from Ollama
+
+$ ollama-rust-router run chat "Count from 1 to 5, digits only." --config chain.json --chat --stream
+model llama3.2:3b is not installed; falling back to llama3.2:1b
+routing task "chat" (31 bytes) to llama3.2:1b (max_tokens 32)
+One, two, three, four, five.
+
+$ ollama-rust-router run classify "is this spam?"
+error: none of the candidate models is installed: qwen2.5:1.5b; pull one with `ollama pull <model>`
+exit=1
+```
+
+`route` makes no network call and shows the decision:
+
+```
+$ ollama-rust-router route code "write fizzbuzz in rust" --config rules.example.json
+{
+  "task": "code",
+  "prompt_bytes": 22,
+  "model": "qwen2.5-coder:7b",
+  "max_tokens": 2048,
+  "matched_rule": 2,
+  "candidates": [
+    "qwen2.5-coder:7b",
+    "qwen2.5-coder:1.5b"
+  ]
+}
+```
+
+## Features
+
+- **Routing.** A rule is `task`, `max_prompt_bytes`, `model` (or `models`, a chain
+  `[primary, fallback, ...]`) and `max_tokens`. Among rules whose `task` equals the request
+  task exactly and whose `max_prompt_bytes` is at least the prompt's UTF-8 byte length, the
+  smallest limit wins. If none match, the `fallback` model is used.
+- **Model check and fallback chain.** Before each `run`, `GET /api/tags` lists the installed
+  models and the first installed model of the chain is used (a name without a tag means
+  `:latest`). If none is installed, `run` exits 1. `--no-model-check` skips this.
+- **Generate and chat.** `/api/generate` with a prompt, or `/api/chat` with a messages array
+  (`--chat`, plus an optional `--system TEXT`).
+- **Streaming.** `--stream` sends `"stream": true` and prints tokens as they arrive. The body
+  is read piece by piece and parsed by an incremental NDJSON parser (lines may be split
+  anywhere, 1 MiB line limit). A mid-stream `{"error": ...}` and a stream that ends without
+  `"done": true` are reported as errors.
+- **Retry on connection refused.** Bounded exponential backoff (`--retries N`, 0-10,
+  default 2, starting at 250 ms and doubling, capped at 2 s). Only connection refused is
+  retried, so a request is never sent twice. The library default is no retries.
+- **HTTP client.** Plain `http://host[:port]` only (`https://` and other schemes are rejected
+  with exit status 2); connect timeout (default 3 s) and one overall deadline for the whole
+  response (default 120 s); `Content-Length` or chunked bodies; 16 MiB body cap; typed
+  errors (`OllamaNotRunning`, `Timeout`, `Status`, `Stream`, `ModelNotInstalled`, ...).
+- **Config validation.** Rejected with exit status 2: invalid JSON or unknown fields, no
+  rules, blank task or model, both or neither of `model`/`models`, a model listed twice in
+  a chain, zero limits, duplicate `(task, max_prompt_bytes)`, a blank fallback, or a file
+  over 1 MiB.
 
 Built-in rules (used without `--config`):
 
@@ -25,100 +109,56 @@ Built-in rules (used without `--config`):
 | `chat`     | 8192             | `llama3.2:3b`      | 1024       |
 | fallback   |                  | `llama3.1:8b`      | 4096       |
 
-Config file format (see [`rules.example.json`](rules.example.json)):
-
-```json
-{
-  "rules": [
-    { "task": "classify", "max_prompt_bytes": 2048, "model": "qwen2.5:0.5b", "max_tokens": 64 }
-  ],
-  "fallback": { "model": "llama3.1:8b", "max_tokens": 4096 }
-}
-```
-
-A config is rejected (exit status 2) when: it is not valid JSON for this shape, has unknown
-fields, has no rules, a task or model is empty or blank, `max_prompt_bytes` or `max_tokens` is
-zero, two rules share the same `task` and `max_prompt_bytes`, the fallback model is empty or its
-`max_tokens` is zero, or the file is over 1 MiB.
-
-## HTTP client
-
-HTTP choice: a minimal HTTP/1.1 client over `std::net::TcpStream`, so the crate needs no TLS
-or HTTP dependency for a loopback server.
-
-- Base URL default `http://127.0.0.1:11434`; override with `--base-url` / `Client::new`.
-  Only `http://host[:port]` is accepted. `https://` and every other scheme are rejected with
-  `Error::UnsupportedScheme`; paths, queries and user info are rejected too.
-- Connect timeout (default 3 s) and one overall deadline for writing the request and reading
-  the full response (default 120 s), so a server that trickles bytes still times out.
-- Response bodies with `Content-Length` or `Transfer-Encoding: chunked`; max 16 MiB body,
-  64 KiB headers. One request per connection (`Connection: close`).
-- Typed errors (`ollama_rust_router::Error`): `OllamaNotRunning` (connection refused),
-  `Timeout { phase }`, `Status { status, message }` (non-200, with Ollama's `error` text when
-  present), `MalformedJson`, `Protocol`, `ResponseTooLarge`, `UnsupportedScheme`,
-  `InvalidBaseUrl`, `Resolve`, `Connect`, `Io`.
-
-## Usage
+## CLI
 
 ```
-cargo build
 ollama-rust-router route <task> <prompt> [--config FILE]
 ollama-rust-router run   <task> <prompt> [--config FILE] [--base-url URL]
                                          [--connect-timeout-secs N] [--timeout-secs N]
+                                         [--chat] [--system TEXT] [--stream]
+                                         [--retries N] [--no-model-check]
 ```
 
-`route` prints the decision as JSON and makes no network call. `run` routes, prints the decision
-summary to stderr, calls Ollama and prints the response text to stdout.
-Exit status: 0 ok, 1 runtime error (for example Ollama not reachable), 2 usage or config error.
+Exit status: 0 ok, 1 runtime error (Ollama not reachable, model not installed, HTTP error),
+2 usage or config error.
 
-Real output (Windows 11, debug build; no Ollama server was running on that machine, so the
-`run` example shows the not-running error):
+## Library
 
-```
-$ ollama-rust-router route classify "is this spam?"
-{
-  "task": "classify",
-  "prompt_bytes": 13,
-  "model": "qwen2.5:1.5b",
-  "max_tokens": 256,
-  "matched_rule": 0
-}
+```rust,no_run
+use ollama_rust_router::{Client, Message, RetryPolicy, RouterConfig};
+use std::time::Duration;
 
-$ ollama-rust-router run chat "Say hi in three words."
-routing task "chat" (22 bytes) to llama3.2:3b (max_tokens 1024)
-error: Ollama is not running at 127.0.0.1:11434 (connection refused); start it with `ollama serve`
-exit=1
-
-$ ollama-rust-router run code "x" --base-url https://127.0.0.1:11434
-error: unsupported URL scheme in "https://127.0.0.1:11434": only plain http:// is supported (no TLS)
-exit=2
+let decision = RouterConfig::default().route("chat", "hello");
+let client = Client::new("http://127.0.0.1:11434")?
+    .with_retry(RetryPolicy::new(2, Duration::from_millis(250), Duration::from_secs(2)));
+let decision = client.select_installed(&decision)?; // first installed model of the chain
+let reply = client.chat_stream(&decision, &[Message::user("hello")], |t| print!("{t}"))?;
+# Ok::<(), ollama_rust_router::Error>(())
 ```
 
-Library:
-
-```rust
-use ollama_rust_router::{Client, RouterConfig};
-
-let decision = RouterConfig::default().route("code", "write fizzbuzz in rust");
-let text = Client::new("http://127.0.0.1:11434")?.generate(&decision, "write fizzbuzz in rust")?;
-```
-
-## Tests
-
-`cargo test` runs unit tests for routing, config validation, URL parsing and HTTP response
-parsing (including hostile responses), plus integration tests against an in-process mock server
-(`TcpListener` on `127.0.0.1:0`): success, chunked success, HTTP 500, malformed JSON, slow
-server timeout and connection refused. No real Ollama is needed. Gate output is in
-[`upgrade-evidence/gates.txt`](upgrade-evidence/gates.txt).
+API docs: `cargo doc --open`.
 
 ## Limitations
 
-- Not tested against a real Ollama server yet; the HTTP tests use a mock that follows
-  Ollama's documented `/api/generate` request and response shape.
-- No TLS, no proxies, no redirects, no keep-alive, no streaming responses, no `/api/chat`.
-- Routing is by exact task name and prompt byte length only; no token counting, no checks
-  that the chosen model is installed, no retries or fallback to another model on error.
-- Config is JSON only (no TOML).
+- No TLS, proxies, redirects or keep-alive; one request per connection.
+- The fallback chain is chosen from `/api/tags` before the call. A model that is listed but
+  fails at call time is reported, not retried with the next model.
+- `/api/tags` also lists remote (`:cloud`) models; the router does not tell them apart, so a
+  chain that names one may send the prompt off the machine.
+- Routing is by exact task name and prompt byte length; no token counting.
+- No embeddings, tool calls, images or other Ollama options beyond `num_predict`.
+- Config is JSON only.
+- On Windows a refused connection takes about 2 s per attempt, so `--retries 2` can take
+  several seconds before reporting that Ollama is not running.
 - No benchmarks; no performance claims are made.
 
-License: Apache-2.0 (see `LICENSE-APACHE`). © Chaitanya Bharath Gopu.
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Tests need no Ollama server: they use in-process
+mock servers on `127.0.0.1`, plus fixed-seed hostile-input tests. Changes are listed in
+[CHANGELOG.md](CHANGELOG.md); gate output is in
+[`upgrade-evidence/gates.txt`](upgrade-evidence/gates.txt).
+
+## Licence
+
+Apache-2.0 (see [`LICENSE-APACHE`](LICENSE-APACHE)). © Chaitanya Bharath Gopu.
