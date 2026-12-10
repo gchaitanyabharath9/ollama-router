@@ -11,17 +11,17 @@ Ollama's `/api/generate` or `/api/chat`, optionally streaming the answer. Depend
 
 ## Install
 
-Nothing is published to crates.io yet. Install from git (Rust 1.82 or newer):
+Install from crates.io (Rust 1.82 or newer):
 
 ```
-cargo install --git https://github.com/gchaitanyabharath9/ollama-router
+cargo install ollama-router
 ```
 
 As a library:
 
 ```toml
 [dependencies]
-ollama-router = { git = "https://github.com/gchaitanyabharath9/ollama-router" }
+ollama-router = "0.3"
 ```
 
 ## Quick start
