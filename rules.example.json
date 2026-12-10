@@ -2,7 +2,7 @@
   "rules": [
     { "task": "classify", "max_prompt_bytes": 2048,  "model": "qwen2.5:0.5b",     "max_tokens": 64 },
     { "task": "classify", "max_prompt_bytes": 8192,  "model": "qwen2.5:1.5b",     "max_tokens": 128 },
-    { "task": "code",     "max_prompt_bytes": 32768, "model": "qwen2.5-coder:7b", "max_tokens": 2048 }
+    { "task": "code",     "max_prompt_bytes": 32768, "models": ["qwen2.5-coder:7b", "qwen2.5-coder:1.5b"], "max_tokens": 2048 }
   ],
   "fallback": { "model": "llama3.1:8b", "max_tokens": 4096 }
 }

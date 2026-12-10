@@ -7,21 +7,99 @@ use std::path::Path;
 /// Largest config file we are willing to read.
 pub const MAX_CONFIG_BYTES: u64 = 1024 * 1024;
 
-/// One routing rule: prompts for `task` up to `max_prompt_bytes` go to `model`.
+/// One routing rule: prompts for `task` up to `max_prompt_bytes` go to the
+/// first installed model in `models`.
+///
+/// In JSON a rule names either one `"model"` or a `"models"` list
+/// (`[primary, fallback, ...]`); both forms load into [`Rule::models`].
+///
+/// ```
+/// use ollama_rust_router::RouterConfig;
+/// let cfg = RouterConfig::from_json(r#"{
+///   "rules": [{"task":"code","max_prompt_bytes":100,
+///              "models":["qwen2.5-coder:7b","qwen2.5-coder:1.5b"],"max_tokens":64}],
+///   "fallback": {"model":"llama3.1:8b","max_tokens":64}
+/// }"#).unwrap();
+/// assert_eq!(cfg.rules[0].model(), "qwen2.5-coder:7b");
+/// assert_eq!(cfg.route("code", "x").candidates.len(), 2);
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(try_from = "RawRule", into = "RawRule")]
 pub struct Rule {
+    /// Task name; matched exactly against the request task.
     pub task: String,
+    /// Largest prompt (UTF-8 bytes) this rule accepts, inclusive.
     pub max_prompt_bytes: usize,
-    pub model: String,
+    /// Model chain: the primary model first, then fallbacks in order.
+    pub models: Vec<String>,
+    /// Sent to Ollama as `options.num_predict`.
     pub max_tokens: u32,
+}
+
+impl Rule {
+    /// The primary model (first of [`Rule::models`]), or `""` if the list is empty.
+    pub fn model(&self) -> &str {
+        self.models.first().map(String::as_str).unwrap_or("")
+    }
+}
+
+/// On-disk form of a rule: exactly one of `model` or `models`.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawRule {
+    task: String,
+    max_prompt_bytes: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    models: Option<Vec<String>>,
+    max_tokens: u32,
+}
+
+impl TryFrom<RawRule> for Rule {
+    type Error = String;
+    fn try_from(raw: RawRule) -> Result<Self, String> {
+        let models = match (raw.model, raw.models) {
+            (Some(m), None) => vec![m],
+            (None, Some(list)) => list,
+            (Some(_), Some(_)) => {
+                return Err("a rule has both \"model\" and \"models\"; use one".to_string())
+            }
+            (None, None) => return Err("a rule needs \"model\" or \"models\"".to_string()),
+        };
+        Ok(Rule {
+            task: raw.task,
+            max_prompt_bytes: raw.max_prompt_bytes,
+            models,
+            max_tokens: raw.max_tokens,
+        })
+    }
+}
+
+impl From<Rule> for RawRule {
+    fn from(r: Rule) -> Self {
+        let (model, models) = if r.models.len() == 1 {
+            (r.models.into_iter().next(), None)
+        } else {
+            (None, Some(r.models))
+        };
+        RawRule {
+            task: r.task,
+            max_prompt_bytes: r.max_prompt_bytes,
+            model,
+            models,
+            max_tokens: r.max_tokens,
+        }
+    }
 }
 
 /// Model used when no rule matches.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Fallback {
+    /// Model name.
     pub model: String,
+    /// Sent to Ollama as `options.num_predict`.
     pub max_tokens: u32,
 }
 
@@ -29,20 +107,33 @@ pub struct Fallback {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RouterConfig {
+    /// Routing rules, in file order.
     pub rules: Vec<Rule>,
+    /// Used when no rule matches.
     pub fallback: Fallback,
 }
 
-/// The routing result. `matched_rule` is the index into `rules`, or `None` for the fallback.
+/// The routing result.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Decision {
+    /// The request task, as given.
     pub task: String,
+    /// UTF-8 byte length of the prompt.
     pub prompt_bytes: usize,
+    /// The model to call: the first candidate, until
+    /// [`Client::select_installed`](crate::Client::select_installed) picks another.
     pub model: String,
+    /// Sent to Ollama as `options.num_predict`.
     pub max_tokens: u32,
+    /// Index into `rules`, or `None` when the fallback was used.
     pub matched_rule: Option<usize>,
+    /// The model chain to try in order (the matched rule's `models`, or the
+    /// fallback model alone).
+    pub candidates: Vec<String>,
 }
 
+/// Why a config was rejected.
+#[allow(missing_docs)] // variant names and messages say it
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
     #[error("cannot read config file: {0}")]
@@ -67,6 +158,8 @@ pub enum ConfigError {
         task: String,
         max_prompt_bytes: usize,
     },
+    #[error("rule {index}: model {model:?} is listed twice")]
+    DuplicateModel { index: usize, model: String },
     #[error("fallback model is empty")]
     EmptyFallbackModel,
     #[error("fallback max_tokens must be greater than zero")]
@@ -79,7 +172,7 @@ impl Default for RouterConfig {
         let rule = |task: &str, max_prompt_bytes, model: &str, max_tokens| Rule {
             task: task.to_string(),
             max_prompt_bytes,
-            model: model.to_string(),
+            models: vec![model.to_string()],
             max_tokens,
         };
         RouterConfig {
@@ -116,6 +209,9 @@ impl RouterConfig {
         Self::from_json(&std::fs::read_to_string(path)?)
     }
 
+    /// Check the rules: at least one rule, no blank task or model, no zero
+    /// limits, no duplicate `(task, max_prompt_bytes)` pair, no model listed
+    /// twice in one rule, and a non-blank fallback.
     pub fn validate(&self) -> Result<(), ConfigError> {
         if self.rules.is_empty() {
             return Err(ConfigError::NoRules);
@@ -125,8 +221,17 @@ impl RouterConfig {
             if blank(&r.task) {
                 return Err(ConfigError::EmptyTask { index });
             }
-            if blank(&r.model) {
+            if r.models.is_empty() || r.models.iter().any(|m| blank(m)) {
                 return Err(ConfigError::EmptyModel { index });
+            }
+            let mut names = HashSet::new();
+            for m in &r.models {
+                if !names.insert(m.as_str()) {
+                    return Err(ConfigError::DuplicateModel {
+                        index,
+                        model: m.clone(),
+                    });
+                }
             }
             if r.max_prompt_bytes == 0 {
                 return Err(ConfigError::ZeroPromptLimit { index });
@@ -153,22 +258,33 @@ impl RouterConfig {
 
     /// Pick a model. Among rules whose `task` equals `task` exactly and whose
     /// `max_prompt_bytes` is at least the prompt's UTF-8 byte length, the one
-    /// with the smallest limit wins; otherwise the fallback is used.
+    /// with the smallest limit wins (ties go to the earlier rule); otherwise
+    /// the fallback is used. Rules with an empty `models` list are skipped.
+    ///
+    /// ```
+    /// use ollama_rust_router::RouterConfig;
+    /// let d = RouterConfig::default().route("code", "fn main() {}");
+    /// assert_eq!(d.model, "qwen2.5-coder:7b");
+    /// assert_eq!(d.matched_rule, Some(1));
+    /// ```
     pub fn route(&self, task: &str, prompt: &str) -> Decision {
         let prompt_bytes = prompt.len();
         let best = self
             .rules
             .iter()
             .enumerate()
-            .filter(|(_, r)| r.task == task && prompt_bytes <= r.max_prompt_bytes)
+            .filter(|(_, r)| {
+                r.task == task && prompt_bytes <= r.max_prompt_bytes && !r.models.is_empty()
+            })
             .min_by_key(|(i, r)| (r.max_prompt_bytes, *i));
         match best {
             Some((i, r)) => Decision {
                 task: task.to_string(),
                 prompt_bytes,
-                model: r.model.clone(),
+                model: r.model().to_string(),
                 max_tokens: r.max_tokens,
                 matched_rule: Some(i),
+                candidates: r.models.clone(),
             },
             None => Decision {
                 task: task.to_string(),
@@ -176,6 +292,7 @@ impl RouterConfig {
                 model: self.fallback.model.clone(),
                 max_tokens: self.fallback.max_tokens,
                 matched_rule: None,
+                candidates: vec![self.fallback.model.clone()],
             },
         }
     }
@@ -326,5 +443,50 @@ mod tests {
         .unwrap();
         assert_eq!(RouterConfig::load(&ok).unwrap(), RouterConfig::default());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn models_list_gives_a_candidate_chain_and_round_trips() {
+        let c = RouterConfig::from_json(&cfg(
+            r#"{"task":"t","max_prompt_bytes":9,"models":["a","b","c"],"max_tokens":1},
+               {"task":"u","max_prompt_bytes":9,"model":"solo","max_tokens":1}"#,
+        ))
+        .unwrap();
+        let d = c.route("t", "x");
+        assert_eq!(d.model, "a");
+        assert_eq!(d.candidates, ["a", "b", "c"]);
+        assert_eq!(c.route("u", "x").candidates, ["solo"]);
+        assert_eq!(c.route("none", "x").candidates, ["fb"]);
+        let json = serde_json::to_string(&c).unwrap();
+        assert!(json.contains(r#""models":["a","b","c"]"#), "{json}");
+        assert!(json.contains(r#""model":"solo""#), "{json}");
+        assert_eq!(RouterConfig::from_json(&json).unwrap(), c);
+    }
+
+    #[test]
+    fn rejects_bad_model_lists() {
+        let err = |rules: &str| RouterConfig::from_json(&cfg(rules)).unwrap_err();
+        assert!(matches!(
+            err(r#"{"task":"t","max_prompt_bytes":1,"models":[],"max_tokens":1}"#),
+            ConfigError::EmptyModel { index: 0 }
+        ));
+        assert!(matches!(
+            err(r#"{"task":"t","max_prompt_bytes":1,"models":["a"," "],"max_tokens":1}"#),
+            ConfigError::EmptyModel { index: 0 }
+        ));
+        assert!(matches!(
+            err(r#"{"task":"t","max_prompt_bytes":1,"models":["a","a"],"max_tokens":1}"#),
+            ConfigError::DuplicateModel { index: 0, .. }
+        ));
+        for both_or_neither in [
+            r#"{"task":"t","max_prompt_bytes":1,"model":"a","models":["b"],"max_tokens":1}"#,
+            r#"{"task":"t","max_prompt_bytes":1,"max_tokens":1}"#,
+        ] {
+            assert!(matches!(err(both_or_neither), ConfigError::Parse(_)));
+        }
+        // A hand-built config with an empty chain is skipped, not a panic.
+        let mut c = RouterConfig::default();
+        c.rules[0].models.clear();
+        assert_eq!(c.route("classify", "x").matched_rule, None);
     }
 }
