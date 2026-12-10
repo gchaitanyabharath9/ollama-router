@@ -1,0 +1,66 @@
+# gates run 2026-12-10T13:56Z on Windows 11, cargo 1.97.1 (c980f4866 2026-06-30)
+$ cargo fmt --check
+exit=0
+$ cargo clippy --all-targets -- -D warnings
+    Checking ollama-rust-router v0.2.0 (<repo>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.52s
+exit=0
+$ cargo test
+   Compiling ollama-rust-router v0.2.0 (<repo>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.37s
+     Running unittests src\lib.rs (<target>\debug\deps\ollama_rust_router-bdf410133a1972d7.exe)
+
+running 13 tests
+test client::tests::base_url_accepts_plain_http_forms ... ok
+test client::tests::error_message_prefers_ollama_error_field ... ok
+test client::tests::parses_content_length_and_chunked_bodies ... ok
+test client::tests::base_url_rejects_other_schemes_and_junk ... ok
+test client::tests::rejects_hostile_responses ... ok
+test client::tests::rejects_oversized_bodies_and_heads ... ok
+test config::tests::default_config_is_valid_and_routes_by_task ... ok
+test config::tests::limit_is_inclusive_and_counts_utf8_bytes ... ok
+test config::tests::oversized_prompt_and_unknown_task_use_fallback ... ok
+test config::tests::rejects_bad_fallback_unknown_fields_and_bad_types ... ok
+test config::tests::smallest_fitting_limit_wins_regardless_of_order ... ok
+test config::tests::rejects_empty_model_zero_limits_and_duplicates ... ok
+test config::tests::load_rejects_missing_and_oversized_files ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running unittests src\main.rs (<target>\debug\deps\ollama_rust_router-7ce842b81a530011.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\cli.rs (<target>\debug\deps\cli-804c182b28055444.exe)
+
+running 4 tests
+test shipped_example_config_is_valid ... ok
+test route_prints_decision_json ... ok
+test bad_config_and_bad_usage_exit_2 ... ok
+test run_against_closed_port_reports_not_running ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.13s
+
+     Running tests\http.rs (<target>\debug\deps\http-761cc09d9332b013.exe)
+
+running 7 tests
+test https_base_url_is_rejected_before_any_network_use ... ok
+test chunked_success_is_decoded ... ok
+test success_sends_routed_model_and_returns_response_text ... ok
+test http_500_is_a_status_error_with_ollama_message ... ok
+test malformed_json_bodies_are_reported ... ok
+test slow_server_hits_the_read_timeout ... ok
+test connection_refused_means_ollama_not_running ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.03s
+
+   Doc-tests ollama_rust_router
+
+running 1 test
+test src\lib.rs - (line 3) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.60s
+
+exit=0
