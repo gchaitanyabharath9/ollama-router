@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
-use ollama_rust_router::{Client, RouterConfig, DEFAULT_BASE_URL};
+use ollama_rust_router::{Client, Error, Message, RetryPolicy, RouterConfig, DEFAULT_BASE_URL};
+use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
@@ -10,12 +11,21 @@ usage:
   ollama-rust-router route <task> <prompt> [--config FILE]
   ollama-rust-router run   <task> <prompt> [--config FILE] [--base-url URL]
                                            [--connect-timeout-secs N] [--timeout-secs N]
+                                           [--chat] [--system TEXT] [--stream]
+                                           [--retries N] [--no-model-check]
 
 route  prints the routing decision as JSON (no network).
-run    routes, then POSTs to {base-url}/api/generate (stream:false) and prints the response.
+run    routes, checks {base-url}/api/tags and keeps the first installed model of
+       the rule's chain, then calls /api/generate (or /api/chat with --chat)
+       and prints the response.
 
---config FILE   JSON rules file (default: built-in rules)
---base-url URL  plain http:// URL of the Ollama server (default: http://127.0.0.1:11434)
+--config FILE        JSON rules file (default: built-in rules)
+--base-url URL       plain http:// URL of the Ollama server (default: http://127.0.0.1:11434)
+--chat               use /api/chat with the prompt as a user message
+--system TEXT        add a system message (implies --chat)
+--stream             stream the answer (NDJSON) and print it as it arrives
+--retries N          retries on connection refused, 0-10 (default 2; backoff 250 ms doubling)
+--no-model-check     skip /api/tags and call the primary model directly
 
 exit status: 0 ok, 1 runtime error, 2 usage or config error";
 
@@ -27,6 +37,11 @@ struct Args {
     base_url: String,
     connect_timeout: Duration,
     read_timeout: Duration,
+    chat: bool,
+    system: Option<String>,
+    stream: bool,
+    retries: u32,
+    model_check: bool,
 }
 
 fn parse_secs(flag: &str, v: &str) -> Result<Duration, String> {
@@ -42,6 +57,11 @@ fn parse_args(raw: Vec<String>) -> Result<Args, String> {
     let mut base_url = DEFAULT_BASE_URL.to_string();
     let mut connect_timeout = ollama_rust_router::client::DEFAULT_CONNECT_TIMEOUT;
     let mut read_timeout = ollama_rust_router::client::DEFAULT_READ_TIMEOUT;
+    let mut chat = false;
+    let mut system = None;
+    let mut stream = false;
+    let mut retries = 2;
+    let mut model_check = true;
     let mut it = raw.into_iter();
     while let Some(a) = it.next() {
         let mut value = |flag: &str| it.next().ok_or_else(|| format!("{flag} needs a value"));
@@ -52,6 +72,19 @@ fn parse_args(raw: Vec<String>) -> Result<Args, String> {
                 connect_timeout = parse_secs(&a, &value(&a)?)?;
             }
             "--timeout-secs" => read_timeout = parse_secs(&a, &value(&a)?)?,
+            "--chat" => chat = true,
+            "--system" => {
+                system = Some(value("--system")?);
+                chat = true;
+            }
+            "--stream" => stream = true,
+            "--no-model-check" => model_check = false,
+            "--retries" => {
+                retries = match value("--retries")?.parse::<u32>() {
+                    Ok(n) if n <= ollama_rust_router::client::MAX_RETRIES => n,
+                    _ => return Err("--retries needs a whole number from 0 to 10".to_string()),
+                }
+            }
             "--" => positional.extend(it.by_ref()),
             s if s.starts_with("--") => return Err(format!("unknown option {s}")),
             _ => positional.push(a),
@@ -71,6 +104,11 @@ fn parse_args(raw: Vec<String>) -> Result<Args, String> {
         base_url,
         connect_timeout,
         read_timeout,
+        chat,
+        system,
+        stream,
+        retries,
+        model_check,
     })
 }
 
@@ -113,24 +151,66 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let client = match Client::new(&args.base_url) {
-        Ok(c) => c.with_timeouts(args.connect_timeout, args.read_timeout),
+        Ok(c) => c
+            .with_timeouts(args.connect_timeout, args.read_timeout)
+            .with_retry(RetryPolicy::new(
+                args.retries,
+                Duration::from_millis(250),
+                Duration::from_secs(2),
+            )),
         Err(e) => {
             eprintln!("error: {e}");
             return ExitCode::from(2);
         }
     };
-    eprintln!(
-        "routing task {:?} ({} bytes) to {} (max_tokens {})",
-        decision.task, decision.prompt_bytes, decision.model, decision.max_tokens
-    );
-    match client.generate(&decision, &args.prompt) {
-        Ok(text) => {
-            println!("{text}");
-            ExitCode::SUCCESS
-        }
+    match run(&client, &args, decision) {
+        Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("error: {e}");
             ExitCode::FAILURE
         }
     }
+}
+
+fn run(client: &Client, args: &Args, decision: ollama_rust_router::Decision) -> Result<(), Error> {
+    let decision = if args.model_check {
+        let picked = client.select_installed(&decision)?;
+        if picked.model != decision.model {
+            eprintln!(
+                "model {} is not installed; falling back to {}",
+                decision.model, picked.model
+            );
+        }
+        picked
+    } else {
+        decision
+    };
+    eprintln!(
+        "routing task {:?} ({} bytes) to {} (max_tokens {})",
+        decision.task, decision.prompt_bytes, decision.model, decision.max_tokens
+    );
+    let print_token = |t: &str| {
+        let mut out = std::io::stdout().lock();
+        let _ = out.write_all(t.as_bytes());
+        let _ = out.flush();
+    };
+    if args.chat {
+        let mut messages = Vec::new();
+        if let Some(sys) = &args.system {
+            messages.push(Message::system(sys));
+        }
+        messages.push(Message::user(&args.prompt));
+        if args.stream {
+            client.chat_stream(&decision, &messages, print_token)?;
+            println!();
+        } else {
+            println!("{}", client.chat(&decision, &messages)?.content);
+        }
+    } else if args.stream {
+        client.generate_stream(&decision, &args.prompt, print_token)?;
+        println!();
+    } else {
+        println!("{}", client.generate(&decision, &args.prompt)?);
+    }
+    Ok(())
 }
