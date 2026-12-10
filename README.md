@@ -3,6 +3,10 @@
 Rule-based model router that picks an Ollama model per task and calls a local Ollama server.
 
 [![ci](https://github.com/gchaitanyabharath9/ollama-router/actions/workflows/ci.yml/badge.svg)](https://github.com/gchaitanyabharath9/ollama-router/actions/workflows/ci.yml)
+[![crates.io](https://img.shields.io/crates/v/ollama-router.svg)](https://crates.io/crates/ollama-router)
+[![docs.rs](https://docs.rs/ollama-router/badge.svg)](https://docs.rs/ollama-router)
+[![license](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/gchaitanyabharath9/ollama-router/badge)](https://securityscorecards.dev/viewer/?uri=github.com/gchaitanyabharath9/ollama-router)
 
 A small Rust library and CLI. Given a task name and a prompt, it picks a model chain and a
 `max_tokens` value from your rules, checks which of those models is installed, and calls
