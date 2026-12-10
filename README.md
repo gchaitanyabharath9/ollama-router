@@ -161,4 +161,4 @@ mock servers on `127.0.0.1`, plus fixed-seed hostile-input tests. Changes are li
 
 ## Licence
 
-Apache-2.0 (see [`LICENSE-APACHE`](LICENSE-APACHE)). © Chaitanya Bharath Gopu.
+Apache-2.0 (see [`LICENSE`](LICENSE)). © Chaitanya Bharath Gopu.
