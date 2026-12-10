@@ -25,3 +25,8 @@ Desktop.ini
 *.log
 *.bak
 *.tmp
+
+# Python / tooling
+__pycache__/
+*.pyc
+.pytest_cache/
