@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use ollama_rust_router::{Client, Error, Message, RetryPolicy, RouterConfig, DEFAULT_BASE_URL};
+use ollama_router::{Client, Error, Message, RetryPolicy, RouterConfig, DEFAULT_BASE_URL};
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -8,8 +8,8 @@ use std::time::Duration;
 
 const USAGE: &str = "\
 usage:
-  ollama-rust-router route <task> <prompt> [--config FILE]
-  ollama-rust-router run   <task> <prompt> [--config FILE] [--base-url URL]
+  ollama-router route <task> <prompt> [--config FILE]
+  ollama-router run   <task> <prompt> [--config FILE] [--base-url URL]
                                            [--connect-timeout-secs N] [--timeout-secs N]
                                            [--chat] [--system TEXT] [--stream]
                                            [--retries N] [--no-model-check]
@@ -55,8 +55,8 @@ fn parse_args(raw: Vec<String>) -> Result<Args, String> {
     let mut positional = Vec::new();
     let mut config = None;
     let mut base_url = DEFAULT_BASE_URL.to_string();
-    let mut connect_timeout = ollama_rust_router::client::DEFAULT_CONNECT_TIMEOUT;
-    let mut read_timeout = ollama_rust_router::client::DEFAULT_READ_TIMEOUT;
+    let mut connect_timeout = ollama_router::client::DEFAULT_CONNECT_TIMEOUT;
+    let mut read_timeout = ollama_router::client::DEFAULT_READ_TIMEOUT;
     let mut chat = false;
     let mut system = None;
     let mut stream = false;
@@ -81,7 +81,7 @@ fn parse_args(raw: Vec<String>) -> Result<Args, String> {
             "--no-model-check" => model_check = false,
             "--retries" => {
                 retries = match value("--retries")?.parse::<u32>() {
-                    Ok(n) if n <= ollama_rust_router::client::MAX_RETRIES => n,
+                    Ok(n) if n <= ollama_router::client::MAX_RETRIES => n,
                     _ => return Err("--retries needs a whole number from 0 to 10".to_string()),
                 }
             }
@@ -172,7 +172,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(client: &Client, args: &Args, decision: ollama_rust_router::Decision) -> Result<(), Error> {
+fn run(client: &Client, args: &Args, decision: ollama_router::Decision) -> Result<(), Error> {
     let decision = if args.model_check {
         let picked = client.select_installed(&decision)?;
         if picked.model != decision.model {

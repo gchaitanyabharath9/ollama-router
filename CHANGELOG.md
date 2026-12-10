@@ -7,6 +7,12 @@ break the API).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-10
+
+### Changed
+
+- Renamed from `ollama-rust-router` to `ollama-router` (repository, package). GitHub redirects the old repository URL.
+
 ### Added
 
 - `/api/chat` with a messages array: `Client::chat`, CLI `run --chat` and
@@ -50,5 +56,6 @@ break the API).
 - CLI: `route` (prints the decision as JSON) and `run`.
 - Unit tests and mock-server tests; no real Ollama needed.
 
-[Unreleased]: https://github.com/gchaitanyabharath9/ollama-rust-router/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/gchaitanyabharath9/ollama-rust-router/releases/tag/v0.2.0
+[Unreleased]: https://github.com/gchaitanyabharath9/ollama-router/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/gchaitanyabharath9/ollama-router/releases/tag/v0.3.0
+[0.2.0]: https://github.com/gchaitanyabharath9/ollama-router/releases/tag/v0.2.0

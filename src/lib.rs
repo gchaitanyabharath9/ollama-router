@@ -7,7 +7,7 @@
 //!   installed model.
 //!
 //! ```
-//! use ollama_rust_router::RouterConfig;
+//! use ollama_router::RouterConfig;
 //! let decision = RouterConfig::default().route("classify", "is this spam?");
 //! assert_eq!(decision.model, "qwen2.5:1.5b");
 //! ```

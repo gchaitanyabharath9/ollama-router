@@ -1,7 +1,7 @@
 //! Mock-server tests for /api/chat, NDJSON streaming, /api/tags, the model
 //! fallback chain and retry on connection refused. No real Ollama needed.
 
-use ollama_rust_router::{
+use ollama_router::{
     client::MAX_RETRIES, Client, Decision, Error, Message, RetryPolicy, RouterConfig,
 };
 use std::io::{BufRead, BufReader, Read, Write};
@@ -101,7 +101,7 @@ fn chain(models: &[&str]) -> Decision {
 }
 
 fn bin() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_ollama-rust-router"))
+    Command::new(env!("CARGO_BIN_EXE_ollama-router"))
 }
 
 // ---------------------------------------------------------------- chat

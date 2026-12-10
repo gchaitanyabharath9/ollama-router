@@ -1,6 +1,6 @@
 //! HTTP tests against an in-process mock server on 127.0.0.1:0. No real Ollama needed.
 
-use ollama_rust_router::{Client, Error, Phase, RouterConfig};
+use ollama_router::{Client, Error, Phase, RouterConfig};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc;

@@ -1,8 +1,8 @@
-# ollama-rust-router
+# ollama-router
 
 Rule-based model router that picks an Ollama model per task and calls a local Ollama server.
 
-[![ci](https://github.com/gchaitanyabharath9/ollama-rust-router/actions/workflows/ci.yml/badge.svg)](https://github.com/gchaitanyabharath9/ollama-rust-router/actions/workflows/ci.yml)
+[![ci](https://github.com/gchaitanyabharath9/ollama-router/actions/workflows/ci.yml/badge.svg)](https://github.com/gchaitanyabharath9/ollama-router/actions/workflows/ci.yml)
 
 A small Rust library and CLI. Given a task name and a prompt, it picks a model chain and a
 `max_tokens` value from your rules, checks which of those models is installed, and calls
@@ -14,14 +14,14 @@ Ollama's `/api/generate` or `/api/chat`, optionally streaming the answer. Depend
 Nothing is published to crates.io yet. Install from git (Rust 1.82 or newer):
 
 ```
-cargo install --git https://github.com/gchaitanyabharath9/ollama-rust-router
+cargo install --git https://github.com/gchaitanyabharath9/ollama-router
 ```
 
 As a library:
 
 ```toml
 [dependencies]
-ollama-rust-router = { git = "https://github.com/gchaitanyabharath9/ollama-rust-router" }
+ollama-router = { git = "https://github.com/gchaitanyabharath9/ollama-router" }
 ```
 
 ## Quick start
@@ -41,17 +41,17 @@ Real output (Windows 11, debug build, Ollama 0.40.21 with `llama3.2:1b` installe
 `llama3.2:3b` not installed; model answers vary between runs):
 
 ```
-$ ollama-rust-router run chat "Reply with exactly: hello from ollama" --config chain.json
+$ ollama-router run chat "Reply with exactly: hello from ollama" --config chain.json
 model llama3.2:3b is not installed; falling back to llama3.2:1b
 routing task "chat" (37 bytes) to llama3.2:1b (max_tokens 32)
 Hello from Ollama
 
-$ ollama-rust-router run chat "Count from 1 to 5, digits only." --config chain.json --chat --stream
+$ ollama-router run chat "Count from 1 to 5, digits only." --config chain.json --chat --stream
 model llama3.2:3b is not installed; falling back to llama3.2:1b
 routing task "chat" (31 bytes) to llama3.2:1b (max_tokens 32)
 One, two, three, four, five.
 
-$ ollama-rust-router run classify "is this spam?"
+$ ollama-router run classify "is this spam?"
 error: none of the candidate models is installed: qwen2.5:1.5b; pull one with `ollama pull <model>`
 exit=1
 ```
@@ -59,7 +59,7 @@ exit=1
 `route` makes no network call and shows the decision:
 
 ```
-$ ollama-rust-router route code "write fizzbuzz in rust" --config rules.example.json
+$ ollama-router route code "write fizzbuzz in rust" --config rules.example.json
 {
   "task": "code",
   "prompt_bytes": 22,
@@ -112,8 +112,8 @@ Built-in rules (used without `--config`):
 ## CLI
 
 ```
-ollama-rust-router route <task> <prompt> [--config FILE]
-ollama-rust-router run   <task> <prompt> [--config FILE] [--base-url URL]
+ollama-router route <task> <prompt> [--config FILE]
+ollama-router run   <task> <prompt> [--config FILE] [--base-url URL]
                                          [--connect-timeout-secs N] [--timeout-secs N]
                                          [--chat] [--system TEXT] [--stream]
                                          [--retries N] [--no-model-check]
@@ -125,7 +125,7 @@ Exit status: 0 ok, 1 runtime error (Ollama not reachable, model not installed, H
 ## Library
 
 ```rust,no_run
-use ollama_rust_router::{Client, Message, RetryPolicy, RouterConfig};
+use ollama_router::{Client, Message, RetryPolicy, RouterConfig};
 use std::time::Duration;
 
 let decision = RouterConfig::default().route("chat", "hello");
@@ -133,7 +133,7 @@ let client = Client::new("http://127.0.0.1:11434")?
     .with_retry(RetryPolicy::new(2, Duration::from_millis(250), Duration::from_secs(2)));
 let decision = client.select_installed(&decision)?; // first installed model of the chain
 let reply = client.chat_stream(&decision, &[Message::user("hello")], |t| print!("{t}"))?;
-# Ok::<(), ollama_rust_router::Error>(())
+# Ok::<(), ollama_router::Error>(())
 ```
 
 API docs: `cargo doc --open`.

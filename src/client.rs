@@ -127,7 +127,7 @@ pub enum Error {
 /// A parsed `http://host[:port]` base URL.
 ///
 /// ```
-/// use ollama_rust_router::BaseUrl;
+/// use ollama_router::BaseUrl;
 /// let u = BaseUrl::parse("http://127.0.0.1:11434").unwrap();
 /// assert_eq!((u.host.as_str(), u.port), ("127.0.0.1", 11434));
 /// assert!(BaseUrl::parse("https://127.0.0.1:11434").is_err());
@@ -241,7 +241,7 @@ impl Message {
 /// refused (the request was never sent, so retrying cannot repeat work).
 ///
 /// ```
-/// use ollama_rust_router::RetryPolicy;
+/// use ollama_router::RetryPolicy;
 /// use std::time::Duration;
 /// let p = RetryPolicy::new(3, Duration::from_millis(100), Duration::from_millis(250));
 /// assert_eq!(p.delay(0), Duration::from_millis(100));
@@ -289,7 +289,7 @@ impl RetryPolicy {
 /// a tag means `:latest`; surrounding whitespace is ignored.
 ///
 /// ```
-/// use ollama_rust_router::model_names_match;
+/// use ollama_router::model_names_match;
 /// assert!(model_names_match("llama3.2", "llama3.2:latest"));
 /// assert!(!model_names_match("llama3.2:3b", "llama3.2:1b"));
 /// ```
@@ -324,7 +324,7 @@ impl Client {
     /// and no retries. No network use happens here.
     ///
     /// ```
-    /// use ollama_rust_router::Client;
+    /// use ollama_router::Client;
     /// let c = Client::new("http://127.0.0.1:11434").unwrap();
     /// assert_eq!(c.base_url().port, 11434);
     /// ```
@@ -372,13 +372,15 @@ impl Client {
     /// #     let _ = s.read(&mut buf);
     /// #     let body = r#"{"response":"hi","done":true}"#;
     /// #     write!(s, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{body}", body.len()).unwrap();
+    /// #     // Drain the rest of the request before closing, so the socket is not reset.
+    /// #     let _ = std::io::copy(&mut s, &mut std::io::sink());
     /// # });
-    /// use ollama_rust_router::{Client, RouterConfig};
+    /// use ollama_router::{Client, RouterConfig};
     /// // `url` points at a local server (a stand-in for Ollama in this example).
     /// let decision = RouterConfig::default().route("chat", "say hi");
     /// let text = Client::new(&url)?.generate(&decision, "say hi")?;
     /// assert_eq!(text, "hi");
-    /// # Ok::<(), ollama_rust_router::Error>(())
+    /// # Ok::<(), ollama_router::Error>(())
     /// ```
     pub fn generate(&self, decision: &Decision, prompt: &str) -> Result<String, Error> {
         let body = generate_body(decision, prompt, false);
