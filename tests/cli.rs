@@ -3,7 +3,7 @@
 use std::process::Command;
 
 fn bin() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_ollama-rust-router"))
+    Command::new(env!("CARGO_BIN_EXE_ollama-router"))
 }
 
 #[test]
@@ -70,7 +70,7 @@ fn run_against_closed_port_reports_not_running() {
 #[test]
 fn shipped_example_config_is_valid() {
     let cfg =
-        ollama_rust_router::RouterConfig::from_json(include_str!("../rules.example.json")).unwrap();
+        ollama_router::RouterConfig::from_json(include_str!("../rules.example.json")).unwrap();
     assert_eq!(cfg.route("classify", "short").model, "qwen2.5:0.5b");
     assert_eq!(cfg.route("summarize", "x").model, "llama3.1:8b");
 }

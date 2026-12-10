@@ -14,7 +14,7 @@ pub const MAX_CONFIG_BYTES: u64 = 1024 * 1024;
 /// (`[primary, fallback, ...]`); both forms load into [`Rule::models`].
 ///
 /// ```
-/// use ollama_rust_router::RouterConfig;
+/// use ollama_router::RouterConfig;
 /// let cfg = RouterConfig::from_json(r#"{
 ///   "rules": [{"task":"code","max_prompt_bytes":100,
 ///              "models":["qwen2.5-coder:7b","qwen2.5-coder:1.5b"],"max_tokens":64}],
@@ -262,7 +262,7 @@ impl RouterConfig {
     /// the fallback is used. Rules with an empty `models` list are skipped.
     ///
     /// ```
-    /// use ollama_rust_router::RouterConfig;
+    /// use ollama_router::RouterConfig;
     /// let d = RouterConfig::default().route("code", "fn main() {}");
     /// assert_eq!(d.model, "qwen2.5-coder:7b");
     /// assert_eq!(d.matched_rule, Some(1));

@@ -6,7 +6,7 @@
 //! newline arrives.
 //!
 //! ```
-//! use ollama_rust_router::NdjsonParser;
+//! use ollama_router::NdjsonParser;
 //! let mut p = NdjsonParser::new();
 //! assert!(p.push(b"{\"response\":\"he").unwrap().is_empty());
 //! let values = p.push(b"llo\"}\n{\"done\":true}\n").unwrap();

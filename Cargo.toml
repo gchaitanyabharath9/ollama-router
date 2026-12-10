@@ -1,16 +1,16 @@
 [package]
-name = "ollama-rust-router"
+name = "ollama-router"
 version = "0.3.0"
 edition = "2021"
 rust-version = "1.82"
 authors = ["Chaitanya Bharath Gopu"]
 license = "Apache-2.0"
-description = "Rule-based model router that picks an Ollama model per task and calls a local Ollama server."
-repository = "https://github.com/gchaitanyabharath9/ollama-rust-router"
-homepage = "https://github.com/gchaitanyabharath9/ollama-rust-router"
-documentation = "https://docs.rs/ollama-rust-router"
+description = "Ollama router: picks a local Ollama model per task by rules, with fallback models and retries. Rust library and CLI."
+repository = "https://github.com/gchaitanyabharath9/ollama-router"
+homepage = "https://github.com/gchaitanyabharath9/ollama-router"
+documentation = "https://docs.rs/ollama-router"
 readme = "README.md"
-keywords = ["ollama", "llm", "router", "local-ai", "cli"]
+keywords = ["ollama", "llm", "router", "local-llm", "cli"]
 categories = ["command-line-utilities", "api-bindings"]
 exclude = ["upgrade-evidence/*"]
 

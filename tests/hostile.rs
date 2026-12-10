@@ -3,7 +3,7 @@
 //! assert no panic plus the key invariants. The HTTP response parser has its
 //! own 10,000-case test in `src/client.rs`.
 
-use ollama_rust_router::{model_names_match, BaseUrl, NdjsonParser, RouterConfig};
+use ollama_router::{model_names_match, BaseUrl, NdjsonParser, RouterConfig};
 
 const CASES: usize = 10_000;
 

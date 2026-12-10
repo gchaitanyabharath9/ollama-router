@@ -14,7 +14,7 @@ The exact command (or a minimal Rust snippet) and, if relevant, your rules file.
 Remove anything private from prompts and config before pasting.
 
 ```
-ollama-rust-router ...
+ollama-router ...
 ```
 
 **Output** (stdout, stderr and the exit status)
@@ -24,7 +24,7 @@ ollama-rust-router ...
 
 **Environment**
 
-- ollama-rust-router version or commit:
+- ollama-router version or commit:
 - OS:
 - `rustc --version`:
 - `ollama --version` (if a server was involved):
