@@ -64,3 +64,151 @@ test src\lib.rs - (line 3) ... ok
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.60s
 
 exit=0
+
+# public-ready round, gates run 2026-12-10T14:45Z on Windows 11, cargo 1.97.1 (c980f4866 2026-06-30), branch public-ready/2026-12
+$ cargo fmt --check
+exit=0
+$ cargo clippy --all-targets -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.51s
+exit=0
+$ cargo test
+   Compiling ollama-rust-router v0.2.0 (<repo>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.43s
+     Running unittests src\lib.rs (<target>\debug\deps\ollama_rust_router-bdf410133a1972d7.exe)
+
+running 21 tests
+test config::tests::models_list_gives_a_candidate_chain_and_round_trips ... ok
+test config::tests::oversized_prompt_and_unknown_task_use_fallback ... ok
+test config::tests::rejects_bad_fallback_unknown_fields_and_bad_types ... ok
+test config::tests::rejects_bad_model_lists ... ok
+test config::tests::rejects_empty_model_zero_limits_and_duplicates ... ok
+test config::tests::smallest_fitting_limit_wins_regardless_of_order ... ok
+test ndjson::tests::rejects_bad_json_and_long_lines ... ok
+test client::tests::base_url_accepts_plain_http_forms ... ok
+test config::tests::load_rejects_missing_and_oversized_files ... ok
+test client::tests::base_url_rejects_other_schemes_and_junk ... ok
+test client::tests::parses_content_length_and_chunked_bodies ... ok
+test client::tests::rejects_hostile_responses ... ok
+test client::tests::rejects_oversized_bodies_and_heads ... ok
+test client::tests::retry_delays_double_and_are_capped ... ok
+test client::tests::retry_runs_exactly_max_retries_extra_attempts_on_refused_only ... ok
+test config::tests::default_config_is_valid_and_routes_by_task ... ok
+test config::tests::limit_is_inclusive_and_counts_utf8_bytes ... ok
+test ndjson::tests::splits_anywhere_give_the_same_values ... ok
+test client::tests::error_message_prefers_ollama_error_field ... ok
+test client::tests::model_names_normalise_latest_tag ... ok
+test client::tests::hostile_responses_never_panic ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running unittests src\main.rs (<target>\debug\deps\ollama_rust_router-7ce842b81a530011.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\cli.rs (<target>\debug\deps\cli-804c182b28055444.exe)
+
+running 4 tests
+test shipped_example_config_is_valid ... ok
+test route_prints_decision_json ... ok
+test bad_config_and_bad_usage_exit_2 ... ok
+test run_against_closed_port_reports_not_running ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.99s
+
+     Running tests\features.rs (<target>\debug\deps\features-3e49309ce3f6c543.exe)
+
+running 12 tests
+test chat_sends_messages_array_and_returns_assistant_message ... ok
+test stream_tokens_arrive_before_the_response_ends ... ok
+test select_installed_walks_the_chain ... ok
+test chat_rejects_bad_shapes ... ok
+test list_models_reads_api_tags ... ok
+test chat_stream_joins_message_pieces ... ok
+test stream_errors_are_reported ... ok
+test cli_run_with_no_installed_model_exits_1 ... ok
+test cli_run_falls_back_and_streams ... ok
+test generate_stream_handles_lines_split_across_chunks_and_reads ... ok
+test retry_succeeds_once_the_server_comes_up ... ok
+test retry_limit_is_respected_on_connection_refused ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.40s
+
+     Running tests\hostile.rs (<target>\debug\deps\hostile-a0db1a18eaf1ad1b.exe)
+
+running 4 tests
+test base_url_parse_never_panics ... ok
+test model_name_matching_never_panics_and_is_symmetric ... ok
+test config_parse_and_route_never_panic ... ok
+test ndjson_parser_is_split_invariant_and_never_panics ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests\http.rs (<target>\debug\deps\http-761cc09d9332b013.exe)
+
+running 7 tests
+test https_base_url_is_rejected_before_any_network_use ... ok
+test http_500_is_a_status_error_with_ollama_message ... ok
+test success_sends_routed_model_and_returns_response_text ... ok
+test chunked_success_is_decoded ... ok
+test malformed_json_bodies_are_reported ... ok
+test slow_server_hits_the_read_timeout ... ok
+test connection_refused_means_ollama_not_running ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.04s
+
+   Doc-tests ollama_rust_router
+
+running 9 tests
+test src\lib.rs - (line 9) ... ok
+test src\config.rs - config::RouterConfig::route (line 264) ... ok
+test src\client.rs - client::model_names_match (line 291) ... ok
+test src\client.rs - client::RetryPolicy (line 243) ... ok
+test src\client.rs - client::BaseUrl (line 129) ... ok
+test src\client.rs - client::Client::new (line 326) ... ok
+test src\ndjson.rs - ndjson (line 8) ... ok
+test src\client.rs - client::Client::generate (line 365) ... ok
+test src\config.rs - config::Rule (line 16) ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.67s
+
+exit=0
+$ RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
+ Documenting ollama-rust-router v0.2.0 (<repo>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.10s
+   Generated <target>\doc\ollama_rust_router\index.html
+exit=0
+$ cargo +1.82-x86_64-pc-windows-gnu test   (MSRV check, separate target dir)
+     Running unittests src\lib.rs (<target>\debug\deps\ollama_rust_router-a79b7ba6109d4dbb.exe)
+test client::tests::error_message_prefers_ollama_error_field ... ok
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+     Running unittests src/main.rs (<target>\debug\deps\ollama_rust_router-a5c279e3497ca940.exe)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests\cli.rs (<target>\debug\deps\cli-94e489dda9278b8f.exe)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.31s
+     Running tests\features.rs (<target>\debug\deps\features-8a1d569eb4b86027.exe)
+test stream_errors_are_reported ... ok
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.34s
+     Running tests\hostile.rs (<target>\debug\deps\hostile-0c27d1c968dcc40e.exe)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+     Running tests\http.rs (<target>\debug\deps\http-47bfd14ea7c87380.exe)
+test http_500_is_a_status_error_with_ollama_message ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.05s
+   Doc-tests ollama_rust_router
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.69s
+exit=0
+# real Ollama run (ollama serve started locally for this, then stopped; Ollama 0.40.21; llama3.2:1b installed, llama3.2:3b and qwen2.5:1.5b not installed)
+$ ollama-rust-router run chat "Reply with exactly: hello from ollama" --config chain.json
+model llama3.2:3b is not installed; falling back to llama3.2:1b
+routing task "chat" (37 bytes) to llama3.2:1b (max_tokens 32)
+Hello from Ollama
+exit=0
+$ ollama-rust-router run chat "Count from 1 to 5, digits only." --config chain.json --chat --stream
+model llama3.2:3b is not installed; falling back to llama3.2:1b
+routing task "chat" (31 bytes) to llama3.2:1b (max_tokens 32)
+One, two, three, four, five.
+exit=0
+$ ollama-rust-router run classify "is this spam?"
+error: none of the candidate models is installed: qwen2.5:1.5b; pull one with `ollama pull <model>`
+exit=1
