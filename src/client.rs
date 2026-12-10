@@ -372,6 +372,8 @@ impl Client {
     /// #     let _ = s.read(&mut buf);
     /// #     let body = r#"{"response":"hi","done":true}"#;
     /// #     write!(s, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{body}", body.len()).unwrap();
+    /// #     // Drain the rest of the request before closing, so the socket is not reset.
+    /// #     let _ = std::io::copy(&mut s, &mut std::io::sink());
     /// # });
     /// use ollama_rust_router::{Client, RouterConfig};
     /// // `url` points at a local server (a stand-in for Ollama in this example).
