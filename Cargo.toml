@@ -1,10 +1,16 @@
 [package]
 name = "ollama-rust-router"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 authors = ["Chaitanya Bharath Gopu"]
 license = "Apache-2.0"
-description = "Local Ollama prompt router (early-stage placeholder)."
+description = "Rule-based model router that picks an Ollama model per task and calls a local Ollama server."
 repository = "https://github.com/gchaitanyabharath9/ollama-rust-router"
+readme = "README.md"
 keywords = ["ollama", "llm", "router", "rust", "local-ai"]
 categories = ["command-line-utilities"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
