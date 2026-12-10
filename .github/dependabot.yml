@@ -8,3 +8,6 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # The pinned toolchain is the MSRV check; bumping it would silently test latest Rust instead.
+      - dependency-name: "dtolnay/rust-toolchain"
