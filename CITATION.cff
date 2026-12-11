@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "ollama-router"
+abstract: "Rule-based model router that picks an Ollama model per task and calls a local Ollama server."
+version: "0.3.0"
+date-released: "2026-12-10"
+license: Apache-2.0
+repository-code: "https://github.com/gchaitanyabharath9/ollama-router"
+keywords:
+  - ai-infrastructure
+  - cli
+  - edge-ai
+  - llm
+  - llm-inference
+  - local-ai
+  - ollama
+  - router
+  - rust
+  - systems-programming
+authors:
+  - family-names: Gopu
+    given-names: Chaitanya Bharath
+    orcid: "https://orcid.org/0009-0004-2511-3850"
