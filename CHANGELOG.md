@@ -38,7 +38,7 @@ break the API).
 - New `Error` variants: `Stream`, `ModelNotInstalled`.
 - `route` output JSON includes `candidates`.
 
-## [0.2.0] - 2026-12-10
+## [0.2.0] - 2026-12-10 (not tagged)
 
 ### Changed
 
@@ -58,4 +58,3 @@ break the API).
 
 [Unreleased]: https://github.com/gchaitanyabharath9/ollama-router/compare/v0.3.0...HEAD
 [0.3.0]: https://github.com/gchaitanyabharath9/ollama-router/releases/tag/v0.3.0
-[0.2.0]: https://github.com/gchaitanyabharath9/ollama-router/releases/tag/v0.2.0
