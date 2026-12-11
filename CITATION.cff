@@ -3,8 +3,8 @@ message: "If you use this software, please cite it as below."
 type: software
 title: "ollama-router"
 abstract: "Rule-based model router that picks an Ollama model per task and calls a local Ollama server."
-version: "0.3.0"
-date-released: "2026-12-10"
+version: "0.3.1"
+date-released: "2026-12-19"
 license: Apache-2.0
 repository-code: "https://github.com/gchaitanyabharath9/ollama-router"
 keywords:

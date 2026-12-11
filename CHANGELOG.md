@@ -7,6 +7,14 @@ break the API).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-19
+
+No change to the library or its behavior; you can skip this release if you are on 0.3.0.
+
+### Changed
+
+- README: install from crates.io (`cargo install ollama-router`) and status badges. The README shipped with 0.3.0 still said nothing was published and installed from git.
+
 ## [0.3.0] - 2026-12-10
 
 ### Changed
@@ -56,5 +64,6 @@ break the API).
 - CLI: `route` (prints the decision as JSON) and `run`.
 - Unit tests and mock-server tests; no real Ollama needed.
 
-[Unreleased]: https://github.com/gchaitanyabharath9/ollama-router/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/gchaitanyabharath9/ollama-router/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/gchaitanyabharath9/ollama-router/releases/tag/v0.3.1
 [0.3.0]: https://github.com/gchaitanyabharath9/ollama-router/releases/tag/v0.3.0
