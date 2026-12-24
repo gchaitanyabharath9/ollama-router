@@ -7,6 +7,10 @@ break the API).
 
 ## [Unreleased]
 
+### Added
+
+- CI: CodeQL analysis of the Rust code on pull requests, pushes to main and weekly.
+
 ## [0.3.0] - 2026-12-10
 
 ### Changed
