@@ -183,6 +183,48 @@ pub struct Decision {
     pub candidates: Vec<String>,
 }
 
+/// `name:cloud` and `name:<size>-cloud` are the tags Ollama gives remote models.
+fn is_cloud_model(name: &str) -> bool {
+    let name = name.trim().to_ascii_lowercase();
+    name.ends_with(":cloud") || (name.contains(':') && name.ends_with("-cloud"))
+}
+
+impl Decision {
+    /// A copy of the decision with remote `:cloud` models left out of the chain,
+    /// and `model` set to the first one that remains. `None` if none remains.
+    ///
+    /// Models are recognised by name only (a tag of `cloud`, or one ending in
+    /// `-cloud`), so a copy of a remote model under another name is not caught.
+    ///
+    /// ```
+    /// use ollama_router::RouterConfig;
+    /// let cfg = RouterConfig::from_json(r#"{
+    ///   "rules": [{"task":"t","max_prompt_bytes":9,"models":["a:cloud","b:1b"],"max_tokens":1}],
+    ///   "fallback": {"model":"b:1b","max_tokens":1}
+    /// }"#).unwrap();
+    /// let d = cfg.route("t", "hi").without_cloud_models().unwrap();
+    /// assert_eq!((d.model.as_str(), d.candidates.len()), ("b:1b", 1));
+    /// ```
+    pub fn without_cloud_models(&self) -> Option<Decision> {
+        let chain = if self.candidates.is_empty() {
+            std::slice::from_ref(&self.model)
+        } else {
+            &self.candidates
+        };
+        let candidates: Vec<String> = chain
+            .iter()
+            .filter(|m| !is_cloud_model(m))
+            .cloned()
+            .collect();
+        let model = candidates.first()?.clone();
+        Some(Decision {
+            model,
+            candidates,
+            ..self.clone()
+        })
+    }
+}
+
 /// Why a config was rejected.
 #[allow(missing_docs)] // variant names and messages say it
 #[derive(Debug, thiserror::Error)]

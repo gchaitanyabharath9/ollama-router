@@ -8,11 +8,11 @@ use std::time::Duration;
 
 const USAGE: &str = "\
 usage:
-  ollama-router route <task> <prompt> [--config FILE]
+  ollama-router route <task> <prompt> [--config FILE] [--local-only]
   ollama-router run   <task> <prompt> [--config FILE] [--base-url URL]
                                            [--connect-timeout-secs N] [--timeout-secs N]
                                            [--chat] [--system TEXT] [--stream]
-                                           [--retries N] [--no-model-check]
+                                           [--retries N] [--no-model-check] [--local-only]
 
 route  prints the routing decision as JSON (no network).
 run    routes, checks {base-url}/api/tags and keeps the first installed model of
@@ -26,6 +26,7 @@ run    routes, checks {base-url}/api/tags and keeps the first installed model of
 --stream             stream the answer (NDJSON) and print it as it arrives
 --retries N          retries on connection refused, 0-10 (default 2; backoff 250 ms doubling)
 --no-model-check     skip /api/tags and call the primary model directly
+--local-only         leave remote :cloud models out of the chain
 
 exit status: 0 ok, 1 runtime error, 2 usage or config error";
 
@@ -42,6 +43,7 @@ struct Args {
     stream: bool,
     retries: u32,
     model_check: bool,
+    local_only: bool,
 }
 
 fn parse_secs(flag: &str, v: &str) -> Result<Duration, String> {
@@ -62,6 +64,7 @@ fn parse_args(raw: Vec<String>) -> Result<Args, String> {
     let mut stream = false;
     let mut retries = 2;
     let mut model_check = true;
+    let mut local_only = false;
     let mut it = raw.into_iter();
     while let Some(a) = it.next() {
         let mut value = |flag: &str| it.next().ok_or_else(|| format!("{flag} needs a value"));
@@ -79,6 +82,7 @@ fn parse_args(raw: Vec<String>) -> Result<Args, String> {
             }
             "--stream" => stream = true,
             "--no-model-check" => model_check = false,
+            "--local-only" => local_only = true,
             "--retries" => {
                 retries = match value("--retries")?.parse::<u32>() {
                     Ok(n) if n <= ollama_router::client::MAX_RETRIES => n,
@@ -109,6 +113,7 @@ fn parse_args(raw: Vec<String>) -> Result<Args, String> {
         stream,
         retries,
         model_check,
+        local_only,
     })
 }
 
@@ -139,7 +144,22 @@ fn main() -> ExitCode {
         },
         None => (RouterConfig::default(), Default::default()),
     };
-    let decision = config.route(&args.task, &args.prompt);
+    let mut decision = config.route(&args.task, &args.prompt);
+    if args.local_only {
+        let local = decision.without_cloud_models();
+        for m in &decision.candidates {
+            if !local.as_ref().is_some_and(|d| d.candidates.contains(m)) {
+                eprintln!("local-only: leaving out remote model {m}");
+            }
+        }
+        decision = match local {
+            Some(d) => d,
+            None => {
+                eprintln!("error: local-only: no local model in the chain");
+                return ExitCode::FAILURE;
+            }
+        };
+    }
     if args.command == "route" {
         match serde_json::to_string_pretty(&decision) {
             Ok(json) => println!("{json}"),
