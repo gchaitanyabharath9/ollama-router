@@ -9,6 +9,7 @@ break the API).
 
 ### Added
 
+- `--local-only` (library: `Decision::without_cloud_models`) leaves remote `:cloud` models out of the fallback chain and reports each one.
 - CI: CodeQL analysis of the Rust code on pull requests, pushes to main and weekly.
 
 ## [0.3.1] - 2026-12-24

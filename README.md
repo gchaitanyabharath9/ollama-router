@@ -116,12 +116,17 @@ Built-in rules (used without `--config`):
 ## CLI
 
 ```
-ollama-router route <task> <prompt> [--config FILE]
+ollama-router route <task> <prompt> [--config FILE] [--local-only]
 ollama-router run   <task> <prompt> [--config FILE] [--base-url URL]
                                          [--connect-timeout-secs N] [--timeout-secs N]
                                          [--chat] [--system TEXT] [--stream]
-                                         [--retries N] [--no-model-check]
+                                         [--retries N] [--no-model-check] [--local-only]
 ```
+
+`--local-only` leaves remote models out of the chain (a tag of `cloud`, such as
+`name:cloud`, or one ending in `-cloud`) and lists each one it left out on stderr. If no
+local model remains, the command exits 1. In the library, use
+`Decision::without_cloud_models`.
 
 Exit status: 0 ok, 1 runtime error (Ollama not reachable, model not installed, HTTP error),
 2 usage or config error.
@@ -147,8 +152,9 @@ API docs: `cargo doc --open`.
 - No TLS, proxies, redirects or keep-alive; one request per connection.
 - The fallback chain is chosen from `/api/tags` before the call. A model that is listed but
   fails at call time is reported, not retried with the next model.
-- `/api/tags` also lists remote (`:cloud`) models; the router does not tell them apart, so a
-  chain that names one may send the prompt off the machine.
+- `/api/tags` also lists remote (`:cloud`) models. Unless you pass `--local-only`, a chain
+  that names one may send the prompt off the machine. `--local-only` goes by the name, so a
+  remote model copied under another name is not caught.
 - Routing is by exact task name and prompt byte length; no token counting.
 - No embeddings, tool calls, images or other Ollama options beyond `num_predict`.
 - Config is JSON only.

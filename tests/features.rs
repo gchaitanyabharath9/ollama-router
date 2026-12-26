@@ -104,6 +104,59 @@ fn bin() -> Command {
     Command::new(env!("CARGO_BIN_EXE_ollama-router"))
 }
 
+// ---------------------------------------------------------------- local only
+
+fn cloud_config(name: &str, models: &str) -> std::path::PathBuf {
+    let path = std::env::temp_dir().join(format!("orr-{name}-{}.json", std::process::id()));
+    std::fs::write(
+        &path,
+        format!(
+            r#"{{"rules":[{{"task":"t","max_prompt_bytes":99,"models":{models},"max_tokens":8}}],
+                "fallback":{{"model":"fb","max_tokens":8}}}}"#
+        ),
+    )
+    .unwrap();
+    path
+}
+
+#[test]
+fn local_only_skips_cloud_models_listed_by_api_tags() {
+    let tags = r#"{"models":[{"name":"big:cloud"},{"name":"huge:70b-cloud"},{"name":"small:1b"}]}"#;
+    let (url, rx) = mock(vec![
+        json("200 OK", tags),
+        json("200 OK", r#"{"response":"ok","done":true}"#),
+    ]);
+    let cfg = cloud_config("local", r#"["big:cloud","huge:70b-cloud","small:1b"]"#);
+    let out = bin()
+        .args(["run", "t", "hi", "--local-only", "--base-url", &url])
+        .arg("--config")
+        .arg(&cfg)
+        .output()
+        .unwrap();
+    std::fs::remove_file(&cfg).unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{stderr}");
+    assert!(stderr.contains("leaving out remote model big:cloud"));
+    assert!(stderr.contains("leaving out remote model huge:70b-cloud"));
+    rx.recv().unwrap(); // /api/tags
+    let (_, body) = rx.recv().unwrap();
+    assert!(body.contains(r#""model":"small:1b""#), "{body}");
+}
+
+#[test]
+fn local_only_fails_without_a_call_when_every_model_is_remote() {
+    let cfg = cloud_config("cloudonly", r#"["big:cloud"]"#);
+    let out = bin()
+        .args(["run", "t", "hi", "--local-only", "--no-model-check"])
+        .args(["--base-url", "http://127.0.0.1:1", "--config"])
+        .arg(&cfg)
+        .output()
+        .unwrap();
+    std::fs::remove_file(&cfg).unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("no local model in the chain"));
+}
+
 // ---------------------------------------------------------------- chat
 
 #[test]
