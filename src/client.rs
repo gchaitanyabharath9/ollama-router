@@ -317,6 +317,7 @@ pub struct Client {
     pub read_timeout: Duration,
     /// Retries on connection refused; [`RetryPolicy::NONE`] by default.
     pub retry: RetryPolicy,
+    options: serde_json::Map<String, Value>,
 }
 
 impl Client {
@@ -334,6 +335,7 @@ impl Client {
             connect_timeout: DEFAULT_CONNECT_TIMEOUT,
             read_timeout: DEFAULT_READ_TIMEOUT,
             retry: RetryPolicy::NONE,
+            options: serde_json::Map::new(),
         })
     }
 
@@ -352,6 +354,14 @@ impl Client {
             policy.initial_backoff,
             policy.max_backoff,
         );
+        self
+    }
+
+    /// Extra Ollama `options` (for example `temperature`, `num_ctx`), sent as
+    /// they are with every generate and chat request. `num_predict` is always
+    /// taken from [`Decision::max_tokens`].
+    pub fn with_options(mut self, options: serde_json::Map<String, Value>) -> Self {
+        self.options = options;
         self
     }
 
@@ -383,7 +393,7 @@ impl Client {
     /// # Ok::<(), ollama_router::Error>(())
     /// ```
     pub fn generate(&self, decision: &Decision, prompt: &str) -> Result<String, Error> {
-        let body = generate_body(decision, prompt, false);
+        let body = generate_body(decision, prompt, false, &self.options);
         let value = self.call_json("POST", "/api/generate", Some(&body))?;
         match value.get("response") {
             Some(Value::String(s)) => Ok(s.clone()),
@@ -404,7 +414,7 @@ impl Client {
         prompt: &str,
         mut on_token: F,
     ) -> Result<String, Error> {
-        let body = generate_body(decision, prompt, true);
+        let body = generate_body(decision, prompt, true, &self.options);
         let mut text = String::new();
         self.call_stream("/api/generate", &body, |obj| {
             match obj.get("response") {
@@ -429,7 +439,7 @@ impl Client {
     /// POST `{base}/api/chat` with a messages array and `stream:false`; returns
     /// the assistant's message.
     pub fn chat(&self, decision: &Decision, messages: &[Message]) -> Result<Message, Error> {
-        let body = chat_body(decision, messages, false);
+        let body = chat_body(decision, messages, false, &self.options);
         let value = self.call_json("POST", "/api/chat", Some(&body))?;
         let msg = value
             .get("message")
@@ -457,7 +467,7 @@ impl Client {
         messages: &[Message],
         mut on_token: F,
     ) -> Result<Message, Error> {
-        let body = chat_body(decision, messages, true);
+        let body = chat_body(decision, messages, true, &self.options);
         let mut out = Message::assistant("");
         let mut role_seen = false;
         self.call_stream("/api/chat", &body, |obj| {
@@ -711,22 +721,41 @@ fn retry_refused<T>(
     }
 }
 
-fn generate_body(decision: &Decision, prompt: &str, stream: bool) -> String {
+fn request_options(
+    decision: &Decision,
+    extra: &serde_json::Map<String, Value>,
+) -> serde_json::Map<String, Value> {
+    let mut options = extra.clone();
+    options.insert("num_predict".to_string(), decision.max_tokens.into());
+    options
+}
+
+fn generate_body(
+    decision: &Decision,
+    prompt: &str,
+    stream: bool,
+    options: &serde_json::Map<String, Value>,
+) -> String {
     serde_json::json!({
         "model": decision.model,
         "prompt": prompt,
         "stream": stream,
-        "options": { "num_predict": decision.max_tokens },
+        "options": request_options(decision, options),
     })
     .to_string()
 }
 
-fn chat_body(decision: &Decision, messages: &[Message], stream: bool) -> String {
+fn chat_body(
+    decision: &Decision,
+    messages: &[Message],
+    stream: bool,
+    options: &serde_json::Map<String, Value>,
+) -> String {
     serde_json::json!({
         "model": decision.model,
         "messages": messages,
         "stream": stream,
-        "options": { "num_predict": decision.max_tokens },
+        "options": request_options(decision, options),
     })
     .to_string()
 }

@@ -83,6 +83,12 @@ $ ollama-router route code "write fizzbuzz in rust" --config rules.example.json
   `[primary, fallback, ...]`) and `max_tokens`. Among rules whose `task` equals the request
   task exactly and whose `max_prompt_bytes` is at least the prompt's UTF-8 byte length, the
   smallest limit wins. If none match, the `fallback` model is used.
+- **Ollama options.** A rule, and the fallback, may have an `options` object in the config
+  file, for example `"options": {"temperature": 0.2, "num_ctx": 8192}`. It is sent as it is
+  in the request's `options` field; Ollama, not the router, checks the names and values.
+  `num_predict` always comes from `max_tokens`. In the library, load with
+  `RouterConfig::from_json_with_options` (or `load_with_options`) and pass
+  `options.for_decision(&decision)` to `Client::with_options`.
 - **Model check and fallback chain.** Before each `run`, `GET /api/tags` lists the installed
   models and the first installed model of the chain is used (a name without a tag means
   `:latest`). If none is installed, `run` exits 1. `--no-model-check` skips this.
@@ -156,7 +162,7 @@ API docs: `cargo doc --open`.
   that names one may send the prompt off the machine. `--local-only` goes by the name, so a
   remote model copied under another name is not caught.
 - Routing is by exact task name and prompt byte length; no token counting.
-- No embeddings, tool calls, images or other Ollama options beyond `num_predict`.
+- No embeddings, tool calls or images.
 - Config is JSON only.
 - On Windows a refused connection takes about 2 s per attempt, so `--retries 2` can take
   several seconds before reporting that Ollama is not running.

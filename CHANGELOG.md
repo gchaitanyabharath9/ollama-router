@@ -9,6 +9,7 @@ break the API).
 
 ### Added
 
+- Per-route `options` in the JSON config (for example `temperature`, `num_ctx`), forwarded to Ollama. Library: `RouterConfig::from_json_with_options`, `load_with_options`, `RouteOptions` and `Client::with_options`.
 - `--local-only` (library: `Decision::without_cloud_models`) leaves remote `:cloud` models out of the fallback chain and reports each one.
 - CI: CodeQL analysis of the Rust code on pull requests, pushes to main and weekly.
 

@@ -21,5 +21,5 @@ pub mod ndjson;
 pub use client::{
     model_names_match, BaseUrl, Client, Error, Message, Phase, RetryPolicy, DEFAULT_BASE_URL,
 };
-pub use config::{ConfigError, Decision, Fallback, RouterConfig, Rule};
+pub use config::{ConfigError, Decision, Fallback, RouteOptions, RouterConfig, Rule};
 pub use ndjson::{NdjsonError, NdjsonParser};

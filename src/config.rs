@@ -1,6 +1,7 @@
 //! Routing rules: loading, validation and the `route` decision.
 
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -111,6 +112,56 @@ pub struct RouterConfig {
     pub rules: Vec<Rule>,
     /// Used when no rule matches.
     pub fallback: Fallback,
+}
+
+/// The optional `options` objects of a config's rules and fallback, to be
+/// forwarded to Ollama with [`Client::with_options`](crate::Client::with_options).
+///
+/// Load it with [`RouterConfig::from_json_with_options`].
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RouteOptions {
+    rules: Vec<Map<String, Value>>,
+    fallback: Map<String, Value>,
+}
+
+impl RouteOptions {
+    /// The options of the rule (or fallback) that produced `decision`; empty
+    /// when it has none.
+    pub fn for_decision(&self, decision: &Decision) -> Map<String, Value> {
+        match decision.matched_rule {
+            Some(i) => self.rules.get(i).cloned().unwrap_or_default(),
+            None => self.fallback.clone(),
+        }
+    }
+}
+
+/// Config file form that also accepts `options` on each route.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ConfigWithOptions {
+    rules: Vec<RuleWithOptions>,
+    fallback: FallbackWithOptions,
+}
+
+/// Fields are repeated from [`RawRule`] because `flatten` would switch off
+/// `deny_unknown_fields`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RuleWithOptions {
+    task: String,
+    max_prompt_bytes: usize,
+    model: Option<String>,
+    models: Option<Vec<String>>,
+    max_tokens: u32,
+    options: Option<Map<String, Value>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FallbackWithOptions {
+    model: String,
+    max_tokens: u32,
+    options: Option<Map<String, Value>>,
 }
 
 /// The routing result.
@@ -249,6 +300,56 @@ impl RouterConfig {
             return Err(ConfigError::TooLarge);
         }
         Self::from_json(&std::fs::read_to_string(path)?)
+    }
+
+    /// Like [`RouterConfig::from_json`], but each rule and the fallback may
+    /// also have an `options` object, returned as [`RouteOptions`].
+    /// (`from_json` and `load` reject that field.)
+    ///
+    /// ```
+    /// use ollama_router::RouterConfig;
+    /// let (cfg, options) = RouterConfig::from_json_with_options(r#"{
+    ///   "rules": [{"task":"t","max_prompt_bytes":9,"model":"m","max_tokens":1,
+    ///              "options":{"temperature":0.2}}],
+    ///   "fallback": {"model":"m","max_tokens":1}
+    /// }"#).unwrap();
+    /// let decision = cfg.route("t", "hi");
+    /// assert_eq!(options.for_decision(&decision)["temperature"], 0.2);
+    /// ```
+    pub fn from_json_with_options(text: &str) -> Result<(Self, RouteOptions), ConfigError> {
+        let raw: ConfigWithOptions = serde_json::from_str(text)?;
+        let mut options = RouteOptions::default();
+        let mut rules = Vec::new();
+        for r in raw.rules {
+            options.rules.push(r.options.unwrap_or_default());
+            let rule = Rule::try_from(RawRule {
+                task: r.task,
+                max_prompt_bytes: r.max_prompt_bytes,
+                model: r.model,
+                models: r.models,
+                max_tokens: r.max_tokens,
+            })
+            .map_err(<serde_json::Error as serde::de::Error>::custom)?;
+            rules.push(rule);
+        }
+        options.fallback = raw.fallback.options.unwrap_or_default();
+        let cfg = RouterConfig {
+            rules,
+            fallback: Fallback {
+                model: raw.fallback.model,
+                max_tokens: raw.fallback.max_tokens,
+            },
+        };
+        cfg.validate()?;
+        Ok((cfg, options))
+    }
+
+    /// [`RouterConfig::load`] for [`RouterConfig::from_json_with_options`].
+    pub fn load_with_options(path: &Path) -> Result<(Self, RouteOptions), ConfigError> {
+        if std::fs::metadata(path)?.len() > MAX_CONFIG_BYTES {
+            return Err(ConfigError::TooLarge);
+        }
+        Self::from_json_with_options(&std::fs::read_to_string(path)?)
     }
 
     /// Check the rules: at least one rule, no blank task or model, no zero
