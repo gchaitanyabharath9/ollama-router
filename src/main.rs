@@ -129,15 +129,15 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let config = match &args.config {
-        Some(p) => match RouterConfig::load(p) {
+    let (config, options) = match &args.config {
+        Some(p) => match RouterConfig::load_with_options(p) {
             Ok(c) => c,
             Err(e) => {
                 eprintln!("error: {}: {e}", p.display());
                 return ExitCode::from(2);
             }
         },
-        None => RouterConfig::default(),
+        None => (RouterConfig::default(), Default::default()),
     };
     let decision = config.route(&args.task, &args.prompt);
     if args.command == "route" {
@@ -152,6 +152,7 @@ fn main() -> ExitCode {
     }
     let client = match Client::new(&args.base_url) {
         Ok(c) => c
+            .with_options(options.for_decision(&decision))
             .with_timeouts(args.connect_timeout, args.read_timeout)
             .with_retry(RetryPolicy::new(
                 args.retries,

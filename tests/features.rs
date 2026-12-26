@@ -104,6 +104,66 @@ fn bin() -> Command {
     Command::new(env!("CARGO_BIN_EXE_ollama-router"))
 }
 
+// ---------------------------------------------------------------- options
+
+const OPTIONS_CONFIG: &str = r#"{
+  "rules": [{"task":"t","max_prompt_bytes":99,"model":"m","max_tokens":8,
+             "options":{"temperature":0.2,"num_ctx":4096,"num_predict":999,"stop":["END"]}}],
+  "fallback": {"model":"fb","max_tokens":5,"options":{"seed":7}}
+}"#;
+
+#[test]
+fn route_options_are_sent_in_the_request_body() {
+    let path = std::env::temp_dir().join(format!("orr-options-{}.json", std::process::id()));
+    std::fs::write(&path, OPTIONS_CONFIG).unwrap();
+    for (task, extra, expected) in [
+        (
+            "t",
+            None,
+            r#"{"temperature":0.2,"num_ctx":4096,"num_predict":8,"stop":["END"]}"#,
+        ),
+        (
+            "t",
+            Some("--chat"),
+            r#"{"temperature":0.2,"num_ctx":4096,"num_predict":8,"stop":["END"]}"#,
+        ),
+        ("other", None, r#"{"seed":7,"num_predict":5}"#),
+    ] {
+        let reply = r#"{"response":"ok","message":{"content":"ok"},"done":true}"#;
+        let (url, rx) = mock(vec![json("200 OK", reply)]);
+        let out = bin()
+            .args(["run", task, "hi", "--no-model-check", "--base-url", &url])
+            .args(extra)
+            .arg("--config")
+            .arg(&path)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let (_, body) = rx.recv().unwrap();
+        let body: serde_json::Value = serde_json::from_str(&body).unwrap();
+        let expected: serde_json::Value = serde_json::from_str(expected).unwrap();
+        assert_eq!(body["options"], expected);
+    }
+    std::fs::remove_file(&path).unwrap();
+}
+
+#[test]
+fn options_must_be_an_object_and_other_checks_still_apply() {
+    for bad in [
+        OPTIONS_CONFIG.replace(r#"{"seed":7}"#, "3"),
+        OPTIONS_CONFIG.replace(r#""max_tokens":8,"#, r#""max_tokens":8,"extra":1,"#),
+        OPTIONS_CONFIG.replace(r#""model":"m","#, ""),
+        OPTIONS_CONFIG.replace(r#""max_tokens":8,"#, r#""max_tokens":0,"#),
+    ] {
+        assert!(RouterConfig::from_json_with_options(&bad).is_err(), "{bad}");
+    }
+    assert!(RouterConfig::from_json(OPTIONS_CONFIG).is_err());
+}
+
 // ---------------------------------------------------------------- chat
 
 #[test]
