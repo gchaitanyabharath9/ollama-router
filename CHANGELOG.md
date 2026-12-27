@@ -7,6 +7,8 @@ break the API).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
 ### Added
 
 - Per-route `options` in the JSON config (for example `temperature`, `num_ctx`), forwarded to Ollama. Library: `RouterConfig::from_json_with_options`, `load_with_options`, `RouteOptions` and `Client::with_options`.
@@ -70,6 +72,7 @@ No change to the library or its behavior; you can skip this release if you are o
 - CLI: `route` (prints the decision as JSON) and `run`.
 - Unit tests and mock-server tests; no real Ollama needed.
 
-[Unreleased]: https://github.com/gchaitanyabharath9/ollama-router/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/gchaitanyabharath9/ollama-router/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/gchaitanyabharath9/ollama-router/releases/tag/v0.4.0
 [0.3.1]: https://github.com/gchaitanyabharath9/ollama-router/releases/tag/v0.3.1
 [0.3.0]: https://github.com/gchaitanyabharath9/ollama-router/releases/tag/v0.3.0

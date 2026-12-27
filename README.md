@@ -25,7 +25,7 @@ As a library:
 
 ```toml
 [dependencies]
-ollama-router = "0.3"
+ollama-router = "0.4"
 ```
 
 ## Quick start
