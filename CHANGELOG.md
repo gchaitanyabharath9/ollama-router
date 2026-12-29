@@ -7,6 +7,12 @@ break the API).
 
 ## [Unreleased]
 
+### Security scan, 2026-12-29 (not released)
+
+- fix(security): address the 2026-12-28 scan findings (#23)
+- build(deps): bump the github_actions group with 4 updates (#24)
+
+
 ## [0.4.0] - 2026-12-27
 
 ### Added
