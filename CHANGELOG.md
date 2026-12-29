@@ -7,6 +7,10 @@ break the API).
 
 ## [Unreleased]
 
+### Fuzzing
+
+- Added cargo-fuzz targets, run on pull requests and nightly.
+
 ### Security scan, 2026-12-29 (not released)
 
 - fix(security): address the 2026-12-28 scan findings (#23)
