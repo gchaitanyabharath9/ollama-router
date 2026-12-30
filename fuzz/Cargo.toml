@@ -1,0 +1,37 @@
+[package]
+name = "ollama-router-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+ollama-router = { path = ".." }
+
+# Not part of the parent package or its workspace.
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "ndjson"
+path = "fuzz_targets/ndjson.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "config"
+path = "fuzz_targets/config.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "base_url"
+path = "fuzz_targets/base_url.rs"
+test = false
+doc = false
+bench = false
