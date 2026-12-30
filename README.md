@@ -168,6 +168,10 @@ API docs: `cargo doc --open`.
   several seconds before reporting that Ollama is not running.
 - No benchmarks; no performance claims are made.
 
+## Security
+
+Report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Tests need no Ollama server: they use in-process
